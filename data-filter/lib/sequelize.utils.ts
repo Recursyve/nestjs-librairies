@@ -205,6 +205,24 @@ export class SequelizeUtils {
         return attribute;
     }
 
+    /**
+     * Restrict a where to the resources the access control allows. Both conditions must hold:
+     * merging them in a single object would let an `id` key of the caller's where replace the
+     * accessible ids.
+     */
+    public static restrictToIds(where: WhereOptions | undefined, ids: number[]): WhereOptions {
+        return {
+            [Op.and]: [
+                { id: ids },
+                where ?? {}
+            ]
+        };
+    }
+
+    /**
+     * Shallow merge: a key of `b` replaces the same key of `a`. Never use it to combine an
+     * access control condition with another where, see restrictToIds.
+     */
     public static mergeWhere(a: WhereOptions | undefined, b: WhereOptions | undefined): WhereOptions | undefined {
         if (!a && !b) {
             return;
