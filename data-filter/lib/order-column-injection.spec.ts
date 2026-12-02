@@ -19,6 +19,7 @@ import { Systems } from "./test/models/systems/systems.model";
  * A value that breaks out of the quoted identifier must never reach the query.
  */
 const INJECTIONS = [
+    // Boolean oracle: the sort direction flips with the injected condition.
     "id`*(CASE WHEN (1=1) THEN 1 ELSE -1 END),`id",
     "id` DESC, (SELECT SLEEP(5)), `id",
     "systems.id`*(CASE WHEN (1=1) THEN 1 ELSE -1 END),`id",
@@ -109,6 +110,27 @@ describe("order and group by column injection", () => {
             await expect(filterService.filter({
                 options: { page: { number: 0, size: 10 }, groupBy }
             } as any)).rejects.toThrow(BadRequestException);
+        });
+
+        it.each(INJECTIONS)("rejects the order column %p of an export", async (column) => {
+            await expect(filterService.downloadData({
+                type: "csv",
+                options: { order: { column, direction: "asc" } }
+            } as any)).rejects.toThrow(BadRequestException);
+        });
+
+        it.each(INJECTIONS)("rejects the group by column %p of an export", async (groupBy) => {
+            await expect(filterService.downloadData({
+                type: "csv",
+                options: { groupBy }
+            } as any)).rejects.toThrow(BadRequestException);
+        });
+
+        it("still exports with a declared order column", async () => {
+            await expect(filterService.downloadData({
+                type: "csv",
+                options: { order: { column: "id", direction: "desc" } }
+            } as any)).resolves.toBeDefined();
         });
     });
 
