@@ -568,7 +568,7 @@ export class FilterService<Data> {
 
         const resources = await this.accessControlAdapter.getResources(this.repository.model, user);
         if (resources.ids) {
-            return SequelizeUtils.mergeWhere({ id: resources.ids }, where ?? {});
+            return SequelizeUtils.restrictToIds(where, resources.ids);
         }
         if (resources.where) {
             return {

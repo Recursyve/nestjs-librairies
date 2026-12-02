@@ -51,7 +51,8 @@ export class DataFilterRepository<Data> {
             return await this.findByPk(identifier, {}, conditions);
         }
 
-        if (resources.ids?.length) {
+        // An id list, even empty, is the exhaustive list of the accessible resources.
+        if (resources.ids) {
             return null;
         }
         return await this.findOne({
@@ -544,11 +545,11 @@ export class DataFilterRepository<Data> {
     private async mergeAccessControlCondition(where: WhereOptions | undefined, user: DataFilterUserModel): Promise<WhereOptions | undefined> {
         const resources = await this.accessControlAdapter.getResources(this._config.model as any, user);
         if (resources.ids) {
-            return SequelizeUtils.mergeWhere({ id: resources.ids }, where);
+            return SequelizeUtils.restrictToIds(where, resources.ids);
         } else if (resources.where) {
             return {
                 [Op.and]: [
-                    where,
+                    where ?? {},
                     resources.where
                 ]
             } as WhereOptions;
