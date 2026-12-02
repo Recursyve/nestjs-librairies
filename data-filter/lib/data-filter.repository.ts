@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { FindOptions, Identifier, Includeable, IncludeOptions, Model, Op, Utils, WhereOptions } from "sequelize";
+import { CountOptions, FindOptions, Identifier, Includeable, IncludeOptions, Model, Op, Utils, WhereOptions } from "sequelize";
 import { GroupOption } from "sequelize/types/model";
 import { Col, Fn } from "sequelize/types/utils";
 import { AccessControlAdapter, ExportAdapter, TranslateAdapter } from "./adapters";
@@ -104,12 +104,11 @@ export class DataFilterRepository<Data> {
     }
 
     public async count(where?: WhereOptions, conditions?: object): Promise<number> {
-        const { group, ...options } = this.generateFindOptions({ where }, conditions);
-        return this.model.count(options);
+        return this.model.count(this.generateCountOptions(where, conditions));
     }
 
     public async countFromUser(user: DataFilterUserModel, where?: WhereOptions, conditions?: object): Promise<number> {
-        const { group, ...options } = this.generateFindOptions({ where }, conditions);
+        const options = this.generateCountOptions(where, conditions);
         options.where = await this.mergeAccessControlCondition(options.where, user);
         return this.model.count(options);
     }
@@ -135,6 +134,20 @@ export class DataFilterRepository<Data> {
             return result as unknown as Data[];
         }
         return result.map(x => this.reduceObject(x));
+    }
+
+    /**
+     * Counting only needs the where and the joins it filters on. The GROUP BY and the aggregate
+     * projections added for custom attributes make Model.count return one row per group, or get
+     * rejected by MySQL only_full_group_by, and the joins duplicate the root rows, so the count is
+     * done on the distinct primary keys.
+     */
+    private generateCountOptions(where?: WhereOptions, conditions?: object): CountOptions {
+        const { group, attributes, ...options } = this.generateFindOptions({ where }, conditions);
+        return {
+            ...options,
+            distinct: true
+        } as CountOptions;
     }
 
     public generateFindOptions(options?: FindOptions, conditions?: object): FindOptions {
