@@ -459,7 +459,6 @@ SelectFilter({
 
 ### Fix
 
-- **Security**: `order.column` and `groupBy` sent by the client must now resolve to a declared association path and attribute of the model. Unknown values are rejected with a `400 Bad Request` instead of being interpolated in raw SQL (`ORDER BY`, `SELECT DISTINCT`, `GROUP BY`), on `filter` and `download`. Affects 10.2.1–10.2.2 and 11.1.3–11.5.3
 - `findValues` no longer orders by columns missing from its `SELECT DISTINCT`, which MySQL 8 rejects with `ER_FIELD_IN_ORDER_NOT_SELECT`, including the columns coming from `defaultOrderRule` [#127](https://github.com/Recursyve/nestjs-librairies/pull/127)
 - `@Count` and `@Sum` custom attributes are projected on the root query with a `GROUP BY` that MySQL `only_full_group_by` accepts, and a `@Count` with a `where` is inlined as `COUNT(CASE WHEN ...)` so several counts on the same path stay independent [#128](https://github.com/Recursyve/nestjs-librairies/pull/128)
 - `DataFilterRepository.count` and `countFromUser` return the number of root rows when the data definition has grouped custom attributes or joins a has-many path: they drop the `GROUP BY` and the aggregate projections and count the distinct primary keys

@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from "@nestjs/common";
+import { Injectable } from "@nestjs/common";
 import { TypeUtils } from "@recursyve/nestjs-common";
 import { FindAttributeOptions, IncludeOptions, literal, Order } from "sequelize";
 import { Association, BaseAssociation, getAssociations, Model } from "sequelize-typescript";
@@ -154,10 +154,17 @@ export class SequelizeModelScanner {
             return;
         }
 
-        const { path, model: target, field } = this.resolveOrderColumn(model, orderObj.column);
-        return path.length
-            ? SequelizeUtils.getLiteralFullName(field, path)
-            : `\`${target.name}\`.\`${field}\``;
+        const pathSegments = orderObj.column.split(".");
+        const column = pathSegments.pop() as string;
+        for (const segment of pathSegments) {
+            const association = this.findAssociation(model, segment);
+            model = association.getAssociatedClass() as unknown as typeof Model;
+        }
+
+        const col = SequelizeUtils.findColumnFieldName(model as typeof M, column);
+        return pathSegments.length
+            ? SequelizeUtils.getLiteralFullName(col, pathSegments)
+            : `\`${model.name}\`.\`${col}\``;
     }
 
     public getOrder(model: typeof Model, orderObj: OrderModel): Order | undefined {
@@ -186,10 +193,17 @@ export class SequelizeModelScanner {
             return [];
         }
 
-        const { path, field } = this.resolveOrderColumn(model, orderObj.column);
+        const group: string[] = [];
+        const values = orderObj.column.split(".");
+        const column = values.pop() as string;
+        for (const value of values) {
+            const association = this.findAssociation(model, value);
+            model = association.getAssociatedClass() as unknown as typeof Model;
+            group.push(value);
+        }
         return [
-            SequelizeUtils.getOrderFullName("id", path),
-            SequelizeUtils.getOrderFullName(field, path)
+            SequelizeUtils.getOrderFullName("id", group),
+            SequelizeUtils.getOrderFullName(SequelizeUtils.findColumnFieldName(model as typeof M, column), group)
         ];
     }
 
@@ -202,8 +216,6 @@ export class SequelizeModelScanner {
         if (values.length <= 1) {
             return [];
         }
-
-        this.resolveOrderColumn(model, orderObj.column);
 
         const column = values.pop() as string;
         const result: IncludeOptions[] = [];
@@ -230,29 +242,6 @@ export class SequelizeModelScanner {
 
         includes[0].attributes = [column];
         return result;
-    }
-
-    /**
-     * The order column comes from the request and ends up in raw SQL literals (ORDER BY, and the
-     * SELECT DISTINCT of FilterService), so it must resolve to declared associations and a
-     * declared attribute. Anything else is rejected instead of being interpolated as is.
-     */
-    private resolveOrderColumn(model: typeof Model, column: string): { path: string[]; model: typeof Model; field: string } {
-        const path = column.split(".");
-        const attribute = path.pop() as string;
-        for (const segment of path) {
-            const association = (getAssociations(model.prototype) ?? []).find(a => a.getAs() === segment);
-            if (!association) {
-                throw new BadRequestException("Invalid order column");
-            }
-            model = association.getAssociatedClass() as unknown as typeof Model;
-        }
-
-        const field = SequelizeUtils.findDeclaredColumnFieldName(model as typeof M, attribute);
-        if (!field) {
-            throw new BadRequestException("Invalid order column");
-        }
-        return { path, model, field };
     }
 
     private findAssociation(model: typeof Model, obj: string): BaseAssociation<any, any> {

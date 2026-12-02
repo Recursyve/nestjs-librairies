@@ -1,4 +1,3 @@
-import { BadRequestException } from "@nestjs/common";
 import { ArrayUtils, TypeUtils } from "@recursyve/nestjs-common";
 import {
     AbstractDataTypeConstructor,
@@ -399,54 +398,19 @@ export class SequelizeUtils {
         return (model.rawAttributes as any)[field as string]?.field ?? name;
     }
 
-    /**
-     * Same lookup as findColumnFieldName, without falling back on the given name: returns
-     * undefined when the model has no such attribute. Use it for any name coming from a request,
-     * since the result ends up inside a raw SQL literal.
-     */
-    public static findDeclaredColumnFieldName(model: typeof M, name: string): string | undefined {
-        const key = Object.keys(model.rawAttributes).find((attribute) => {
-            return attribute === name || (model.rawAttributes as any)[attribute]?.field === name;
-        });
-        if (key === undefined) {
-            return undefined;
-        }
-        return (model.rawAttributes as any)[key]?.field ?? key;
-    }
-
     public static isColumnJson(model: typeof M, name: string): boolean {
         const attr = model.rawAttributes[name] ?? Object.values(model.rawAttributes).find((x) => x.field === name);
         return (attr?.type as AbstractDataTypeConstructor)?.key === "JSON";
     }
 
-    /**
-     * Group by literal for a column sent by the client (`column` or `association.column`).
-     * Every segment must be a declared association and the last one a declared attribute,
-     * otherwise the value would be interpolated as is in the GROUP BY.
-     */
     public static getGroupLiteral(model: typeof M, group: string): string {
         const items = group.split(".");
-        const column = items.pop() as string;
-
-        let current = model;
-        for (const item of items) {
-            const association = Object.prototype.hasOwnProperty.call(current.associations ?? {}, item)
-                ? current.associations[item]
-                : undefined;
-            if (!association) {
-                throw new BadRequestException("Invalid group by column");
-            }
-            current = association.target as typeof M;
+        if (items.length > 1) {
+            const column = items[items.length - 1];
+            return SequelizeUtils.getLiteralFullName(column, items.slice(0, items.length - 1));
         }
 
-        const field = SequelizeUtils.findDeclaredColumnFieldName(current, column);
-        if (!field) {
-            throw new BadRequestException("Invalid group by column");
-        }
-
-        return items.length
-            ? SequelizeUtils.getLiteralFullName(field, items)
-            : `\`${model.name}\`.\`${field}\``;
+        return `\`${model.name}\`.\`${group}\``;
     }
 
     /**
