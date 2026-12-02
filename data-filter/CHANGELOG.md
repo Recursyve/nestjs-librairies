@@ -454,3 +454,15 @@ SelectFilter({
 ### Improvement
 
 - The `where` condition of the filter definition now supports a callback for more dynamic conditions with the HTTP context.
+
+## [11.5.4] - 2026-12-01
+
+### Fix
+
+- `findValues` no longer orders by columns missing from its `SELECT DISTINCT`, which MySQL 8 rejects with `ER_FIELD_IN_ORDER_NOT_SELECT`, including the columns coming from `defaultOrderRule` [#127](https://github.com/Recursyve/nestjs-librairies/pull/127)
+- `@Count` and `@Sum` custom attributes are projected on the root query with a `GROUP BY` that MySQL `only_full_group_by` accepts, and a `@Count` with a `where` is inlined as `COUNT(CASE WHEN ...)` so several counts on the same path stay independent [#128](https://github.com/Recursyve/nestjs-librairies/pull/128)
+- `DataFilterRepository.count` and `countFromUser` return the number of root rows when the data definition has grouped custom attributes or joins a has-many path: they drop the `GROUP BY` and the aggregate projections and count the distinct primary keys
+
+### Changed
+
+- Geo points are built in MySQL storage order (longitude first). `GeoBoundsFilter`, `GeoLocalizationFilter` and `@Distance` accept `legacyAxisOrder: true` to keep the previous latitude-first order for data written with it [#128](https://github.com/Recursyve/nestjs-librairies/pull/128)
