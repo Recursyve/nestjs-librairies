@@ -1,7 +1,7 @@
 import { Type as _Type } from "@nestjs/common";
 import { ApiExtraModels, ApiProperty, ApiPropertyOptional, getSchemaPath } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { IsBoolean, IsDefined, IsIn, IsInt, IsObject, IsOptional, IsString, ValidateNested } from "class-validator";
+import { IsBoolean, IsDefined, IsIn, IsInt, IsObject, IsOptional, IsString, Matches, ValidateNested } from "class-validator";
 import { QueryModel } from "../filter/models/query.model";
 
 export class FilterPageModel {
@@ -28,8 +28,15 @@ export class FilterSearchModel {
 const directions = ["asc", "desc", ""] as const;
 export type Direction = (typeof directions)[number];
 
+/**
+ * `column` or `association.column`: the order and group by columns end up in raw SQL, so only
+ * identifiers are accepted. The SQL builders also check them against the model.
+ */
+const columnPathPattern = /^[A-Za-z_$][\w$]*(\.[A-Za-z_$][\w$]*)*$/;
+
 export class OrderModel {
     @IsString()
+    @Matches(columnPathPattern)
     @ApiProperty({ type: () => String })
     column!: string;
 
@@ -86,6 +93,7 @@ export class FilterQueryModel {
 
     @IsOptional()
     @IsString()
+    @Matches(columnPathPattern)
     @ApiPropertyOptional({ type: () => String })
     groupBy?: string;
 }
