@@ -29,14 +29,13 @@ const directions = ["asc", "desc", ""] as const;
 export type Direction = (typeof directions)[number];
 
 /**
- * `column` or `association.column`: the order and group by columns end up in raw SQL, so only
- * identifiers are accepted. The SQL builders also check them against the model.
+ * `column` or `association.column`: the group by column ends up in raw SQL, so only identifiers
+ * are accepted. SequelizeUtils.getGroupLiteral also checks it against the model.
  */
 const columnPathPattern = /^[A-Za-z_$][\w$]*(\.[A-Za-z_$][\w$]*)*$/;
 
 export class OrderModel {
     @IsString()
-    @Matches(columnPathPattern)
     @ApiProperty({ type: () => String })
     column!: string;
 
