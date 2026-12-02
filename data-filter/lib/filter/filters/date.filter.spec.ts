@@ -181,6 +181,16 @@ describe("DateFilter", () => {
     });
 
     describe("getWhereOptions", () => {
+        // The default timezone offset is resolved at the current date, so the expected values
+        // below (America/Montreal on daylight saving time, UTC-4) only hold on a summer date.
+        beforeAll(() => {
+            jest.useFakeTimers({ now: new Date("2026-07-01T12:00:00.000Z"), doNotFake: ["nextTick", "setImmediate", "queueMicrotask"] });
+        });
+
+        afterAll(() => {
+            jest.useRealTimers();
+        });
+
         it("with equal operator should return a valid filter config", async () => {
             const filter = new DateFilter({
                 attribute: "test"
